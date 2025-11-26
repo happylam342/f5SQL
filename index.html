@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+
 <html lang="zh-HK">
 <head>
     <meta charset="UTF-8">
@@ -103,7 +103,7 @@
                                 <td>小於或等於</td>
                             </tr>
                             <tr>
-                                <td class="font-medium text-gray-800" rowspan="2">邏輯運算符<br>(Logical)</td>
+                                <td class="font-medium text-gray-800" rowspan="3">邏輯運算符<br>(Logical)</td>
                                 <td><code>AND</code></td>
                                 <td>同時滿足所有條件</td>
                             </tr>
@@ -111,6 +111,12 @@
                                 <td><code>OR</code></td>
                                 <td>滿足任一條件</td>
                             </tr>
+                            <!-- 新增 NOT 運算符 -->
+                            <tr>
+                                <td><code>NOT</code></td>
+                                <td>反轉條件結果 (例如: WHERE NOT Gender = 'F')</td>
+                            </tr>
+                            <!-- 新增 NOT 運算符結束 -->
                         </tbody>
                     </table>
                 </div>
@@ -169,8 +175,8 @@ WHERE Course = '數學'
         <div class="flex flex-col space-y-4 mb-8">
             <label for="sql-input" class="text-lg font-medium text-gray-700">輸入你的 SQL 查詢:</label>
             <!-- 初始範例查詢已更新為使用 'F' -->
-            <textarea id="sql-input" rows="4" placeholder="SELECT SID, Name FROM Students WHERE Gender = 'F';"
-                      class="p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-150">SELECT SID, Name FROM Students WHERE Gender = 'F';</textarea>
+            <textarea id="sql-input" rows="4" placeholder="SELECT SID, Name FROM Students WHERE NOT Gender = 'M';"
+                      class="p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-150">SELECT SID, Name FROM Students WHERE NOT Gender = 'M';</textarea>
             <button onclick="executeAndDisplay()"
                     class="bg-green-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-green-700 transition duration-200 focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50">
                 執行查詢 (Execute Query)
@@ -358,24 +364,38 @@ WHERE Course = '數學'
 
                 // 4. WHERE Clause (過濾數據)
                 if (whereClause) {
-                    // 由於 evaluateSingleCondition 內部會拋出錯誤，這裡無需額外的 try/catch，外層的 catch 會捕獲
-                    const connective = whereClause.toUpperCase().includes('AND') ? 'AND' :
-                                       whereClause.toUpperCase().includes('OR') ? 'OR' : null;
+                    let currentWhereClause = whereClause;
+                    let isNot = false;
+
+                    // 檢查 NOT 關鍵字 (位於 WHERE 後面的第一個詞)
+                    if (currentWhereClause.toUpperCase().startsWith('NOT')) {
+                        isNot = true;
+                        // 移除 NOT 關鍵字
+                        currentWhereClause = currentWhereClause.substring(3).trim(); 
+                    }
+
+                    // 尋找邏輯連接詞 (AND/OR)
+                    const connective = currentWhereClause.toUpperCase().includes('AND') ? 'AND' :
+                                       currentWhereClause.toUpperCase().includes('OR') ? 'OR' : null;
                     
                     const conditions = connective ? 
-                                       whereClause.split(new RegExp(`\\b${connective}\\b`, 'i')).map(s => s.trim()) : 
-                                       [whereClause];
+                                       currentWhereClause.split(new RegExp(`\\b${connective}\\b`, 'i')).map(s => s.trim()) : 
+                                       [currentWhereClause];
                     
                     filteredData = filteredData.filter(row => {
                         const results = conditions.map(cond => evaluateSingleCondition(row, cond));
                         
+                        let finalResult;
                         if (connective === 'AND') {
-                            return results.every(r => r);
+                            finalResult = results.every(r => r);
                         } else if (connective === 'OR') {
-                            return results.some(r => r);
+                            finalResult = results.some(r => r);
                         } else {
-                            return results[0]; // 單一條件
+                            finalResult = results[0]; // 單一條件
                         }
+
+                        // 應用 NOT 邏輯
+                        return isNot ? !finalResult : finalResult;
                     });
                 }
 
